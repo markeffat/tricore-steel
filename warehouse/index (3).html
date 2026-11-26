@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tricore Warehouse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: sticky header + tabs, each view a working surface (form card beside a ledger table), stacking on phones */
+:root{
+  --bg:#EEF0F2; --surface:#FFFFFF; --surface-2:#F6F7F8; --ink:#18202A; --muted:#5D6977; --line:#D8DDE3;
+  --accent:#F2B705; --accent-ink:#18202A; --accent-soft:#FDF3CC;
+  --in:#1D7448; --in-soft:#E3F2EA; --out:#AE4520; --out-soft:#F8E8E1; --warn:#9A6E00; --warn-soft:#FBF0D2; --bad:#B42318; --bad-soft:#FBE4E2;
+  --shadow:0 1px 2px rgba(24,32,42,.06),0 4px 14px rgba(24,32,42,.05);
+  --c-buy:#257de0; --c-use:#f47230;
+  --f-display:"Archivo","Arial Narrow",system-ui,sans-serif; --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#11151A; --surface:#181E25; --surface-2:#1E252D; --ink:#E5E9EE; --muted:#8E99A6; --line:#2B333D;
+  --accent:#F2B705; --accent-ink:#141414; --accent-soft:#3A3010;
+  --in:#55C48D; --in-soft:#173126; --out:#F08A5D; --out-soft:#3A2219; --warn:#E9B93F; --warn-soft:#382D10; --bad:#F2776B; --bad-soft:#3B1C1A;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --c-buy:#338ced; --c-use:#e76624; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11151A; --surface:#181E25; --surface-2:#1E252D; --ink:#E5E9EE; --muted:#8E99A6; --line:#2B333D;
+  --accent:#F2B705; --accent-ink:#141414; --accent-soft:#3A3010;
+  --in:#55C48D; --in-soft:#173126; --out:#F08A5D; --out-soft:#3A2219; --warn:#E9B93F; --warn-soft:#382D10; --bad:#F2776B; --bad-soft:#3B1C1A;
+  --shadow:0 1px 2px rgba(0,0,0,.3); --c-buy:#338ced; --c-use:#e76624; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.hazard{height:5px;background:repeating-linear-gradient(-45deg,var(--accent) 0 10px,var(--ink) 10px 20px);opacity:.9}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px 0;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand h1{font:800 22px/1 var(--f-display);font-stretch:80%;letter-spacing:.01em;margin:0;text-transform:uppercase}
+.brand span{color:var(--muted);font-size:12px}
+.sync{font:500 12px var(--f-body);color:var(--muted);display:flex;align-items:center;gap:6px}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.sync[data-s="live"] i{background:var(--in)} .sync[data-s="local"] i{background:var(--warn)} .sync[data-s="error"] i{background:var(--bad)}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:8px;scrollbar-width:none}
+nav.tabs a{font:600 14px var(--f-display);font-stretch:90%;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);text-decoration:none;padding:10px 14px;border-bottom:3px solid transparent;white-space:nowrap}
+nav.tabs a:hover{color:var(--ink)}
+nav.tabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--accent)}
+nav.tabs a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+main{padding-block:20px 48px}
+.notice{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:13px}
+h2{font:700 20px/1.2 var(--f-display);font-stretch:85%;margin:0;text-wrap:balance}
+h3{font:700 13px var(--f-display);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px}
+.view-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.view-head p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font:600 24px/1.1 var(--f-mono);font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kpi.alert b{color:var(--bad)}
+@media (max-width:720px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);min-width:0}
+.panel-pad{padding:16px}
+.split{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
+.split-proj{grid-template-columns:300px minmax(0,1fr)}
+@media (max-width:860px){.split,.split-proj{grid-template-columns:minmax(0,1fr)}}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.toolbar .grow{flex:1 1 180px;min-width:0}
+.chips{display:flex;gap:4px}
+.chip{font:500 12px var(--f-body);border:1px solid var(--line);background:var(--surface-2);color:var(--muted);padding:5px 10px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px;letter-spacing:.02em}
+input,select,textarea{width:100%;font:14px var(--f-body);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.form{display:grid;gap:12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.total{font:600 15px var(--f-mono);font-variant-numeric:tabular-nums;padding:8px 0;white-space:nowrap}
+.hint{font-size:12px;color:var(--muted);margin-top:4px;min-height:18px}
+.hint.err{color:var(--bad)} .hint.ok{color:var(--in)}
+.btn{font:600 14px var(--f-body);border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:6px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn:focus-visible,.chip:focus-visible,.linkbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(.95)}
+.btn.sm{padding:4px 10px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.linkbtn{background:none;border:0;color:var(--ink);font:600 12px var(--f-body);text-decoration:underline;text-underline-offset:2px;cursor:pointer;padding:0}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface-2);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+td.mono{font-family:var(--f-mono);font-size:12px;color:var(--muted);white-space:nowrap}
+tbody tr.click{cursor:pointer} tbody tr.click:hover td{background:var(--surface-2)}
+tbody tr.sel td{background:var(--accent-soft)}
+.unit{color:var(--muted);font-size:11px;margin-left:3px;font-family:var(--f-body)}
+.pill{display:inline-block;font:600 11px var(--f-body);padding:2px 8px;border-radius:999px;letter-spacing:.03em;white-space:nowrap}
+.pill.ok{background:var(--in-soft);color:var(--in)} .pill.low{background:var(--warn-soft);color:var(--warn)} .pill.out{background:var(--bad-soft);color:var(--bad)}
+.pill.ex{background:var(--accent-soft);color:var(--warn);margin-left:6px}
+.qin{color:var(--in);font-weight:600} .qout{color:var(--out);font-weight:600} .neg{color:var(--bad);font-weight:600}
+.empty{padding:32px 16px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font:700 16px var(--f-display);margin-bottom:4px}
+.sub{color:var(--muted);font-size:12px}
+.detail{margin-top:16px}
+.detail-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start;padding:16px;border-bottom:1px solid var(--line)}
+.big{font:600 32px/1 var(--f-mono);font-variant-numeric:tabular-nums}
+.detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:0}
+.detail-grid>div{padding:16px;min-width:0}
+.detail-grid>div+div{border-left:1px solid var(--line)}
+@media (max-width:760px){.detail-grid{grid-template-columns:minmax(0,1fr)}.detail-grid>div+div{border-left:0;border-top:1px solid var(--line)}}
+.bars{display:grid;gap:10px}
+.barrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:13px}
+.barrow .track{grid-column:1/-1;height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+.barrow .fill{height:100%;background:var(--out)}
+.plist{display:grid}
+.pitem{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 16px;cursor:pointer;color:var(--ink);font:inherit}
+.pitem:last-child{border-bottom:0}
+.pitem:hover{background:var(--surface-2)}
+.pitem[aria-current="true"]{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.pitem b{display:block;font-weight:600}
+.pitem:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ptop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding:16px;border-bottom:1px solid var(--line)}
+.pstats{display:flex;gap:24px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+.pstats div b{display:block;font:600 18px var(--f-mono)}
+.pstats div span{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.section-label{padding:14px 16px 0}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:0;width:min(440px,calc(100vw - 32px));box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(10,14,20,.45)}
+dialog .dh{padding:16px 18px;border-bottom:1px solid var(--line)}
+dialog .db{padding:18px}
+dialog .df{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;font-size:13px;font-weight:500;z-index:20;box-shadow:var(--shadow)}
+.ro .write{display:none!important}
+[hidden]{display:none!important}
+.afilters{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;padding:14px 16px;margin-bottom:16px}
+.afilters .chips{flex-wrap:wrap}
+.afields{display:flex;gap:10px;flex-wrap:wrap;flex:1 1 420px;justify-content:flex-end}
+.afields>div{flex:0 1 160px;min-width:130px}
+.afields>.awide{flex:1 1 220px;max-width:320px}
+.a-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media (max-width:860px){.a-grid{grid-template-columns:minmax(0,1fr)}}
+.chart-box{position:relative;padding:4px 16px 12px}
+.chart-box svg{display:block;width:100%;height:auto;overflow:visible}
+.chart-box text{fill:var(--muted);font:11px var(--f-body)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.ctip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:8px;padding:8px 10px;font-size:12px;min-width:170px;z-index:3}
+.ctip b{display:block;margin-bottom:4px;color:var(--ink)}
+.ctip div{display:flex;justify-content:space-between;gap:12px;color:var(--muted)}
+.ctip div span:last-child{font-family:var(--f-mono);color:var(--ink)}
+th.sort{cursor:pointer;user-select:none} th.sort:hover{color:var(--ink)} th.sort[aria-sort]{color:var(--ink)}
+@media (prefers-reduced-motion:no-preference){.panel,.kpi{transition:border-color .15s}}
+#lg{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}#lg[hidden]{display:none}#lg .panel{width:340px;max-width:100%}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+</head>
+<body>
+<div id="lg"><div class="panel panel-pad"><h2 style="margin-bottom:12px">Tricore Warehouse</h2>
+<div style="margin-bottom:10px"><label for="le">Email</label><input id="le" type="email" autocomplete="username"></div>
+<div style="margin-bottom:12px"><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password"></div>
+<button class="btn primary" id="lb" type="button" style="width:100%">Sign in</button><div class="hint" id="lm" style="margin-top:8px"></div></div></div>
+
+<header class="top">
+  <div class="hazard"></div>
+  <div class="wrap">
+    <div class="bar">
+      <div class="brand"><h1>Tricore Warehouse</h1><span>Stock · Imports · Consumption by project</span></div>
+      <div class="sync" id="sync" data-s="connecting"><i></i><span id="syncText">Connecting…</span></div>
+      <div class="sync"><span id="who"></span><button class="btn sm" id="so" type="button">Sign out</button></div>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#stock" data-view="stock">Stock</a>
+      <a href="#imports" data-view="imports">Imports</a>
+      <a href="#consumption" data-view="consumption">Consumption</a>
+      <a href="#projects" data-view="projects">Projects</a>
+      <a href="#suppliers" data-view="suppliers">Suppliers</a>
+      <a href="#analysis" data-view="analysis">Analysis</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <div class="notice" id="exampleNotice" hidden>
+    <span>You're looking at example records (marked <span class="pill ex">Example</span>). Clear them when you're ready to enter your own stock.</span>
+    <button class="btn sm write" id="clearExamples">Clear example data</button>
+  </div>
+  <div class="notice" id="roNotice" hidden><span>You can view this ledger, but your access doesn't allow adding or deleting records.</span></div>
+
+  <!-- STOCK -->
+  <section data-panel="stock">
+    <div class="view-head">
+      <div><h2>Stock on hand</h2><p>Remaining = everything imported − everything consumed. Click a component to see its history.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn sm" id="exportStock" hidden>Export CSV</button>
+        <button class="btn primary write" data-open="dlgComponent">+ New component</button>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b id="kComp">0</b><span>Components</span></div>
+      <div class="kpi alert"><b id="kLow">0</b><span>Low or out of stock</span></div>
+      <div class="kpi"><b id="kVal">0</b><span>Stock value (EGP)</span></div>
+      <div class="kpi"><b id="kProj">0</b><span>Projects</span></div>
+    </div>
+    <div class="panel">
+      <div class="toolbar">
+        <input class="grow" id="stockSearch" type="search" placeholder="Search component or code…" aria-label="Search components">
+        <div class="chips" role="group" aria-label="Filter">
+          <button class="chip" data-filter="all" aria-pressed="true">All</button>
+          <button class="chip" data-filter="low" aria-pressed="false">Low</button>
+          <button class="chip" data-filter="out" aria-pressed="false">Out</button>
+        </div>
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Code</th><th>Component</th><th class="num">Imported</th><th class="num">Consumed</th><th class="num">Remaining</th><th class="num">Avg cost</th><th class="num">Value (EGP)</th><th>Status</th></tr></thead>
+        <tbody id="stockBody"></tbody>
+      </table></div>
+    </div>
+    <div id="detail" class="panel detail" hidden></div>
+  </section>
+
+  <!-- IMPORTS -->
+  <section data-panel="imports" hidden>
+    <div class="view-head"><div><h2>Imports</h2><p>Every delivery into the warehouse adds to stock.</p></div></div>
+    <div class="split">
+      <form class="panel panel-pad form write" id="fImport" autocomplete="off">
+        <h3>Record an import</h3>
+        <div><label for="iComp">Component</label><select id="iComp" required></select>
+          <div class="hint"><button type="button" class="linkbtn" data-open="dlgComponent">+ New component</button></div></div>
+        <div class="row2">
+          <div><label for="iQty">Quantity</label><input id="iQty" type="number" step="any" min="0" required inputmode="decimal"></div>
+          <div><label for="iDate">Date</label><input id="iDate" type="date" required></div>
+        </div>
+        <div class="row2">
+          <div><label for="iPrice">Unit price (EGP)</label><input id="iPrice" type="number" step="any" min="0" inputmode="decimal" placeholder="0.00"></div>
+          <div><label>Line total</label><div class="total" id="iTotal">—</div></div>
+        </div>
+        <div><label for="iSupplier">Supplier</label><input id="iSupplier" list="supNames" placeholder="e.g. El Sewedy Electric"><datalist id="supNames"></datalist></div>
+        <div><label for="iRef">Invoice / delivery note no.</label><input id="iRef" placeholder="e.g. DN-20441"></div>
+        <div><label for="iNote">Note</label><input id="iNote" placeholder="Optional"></div>
+        <button class="btn primary" type="submit">Add to stock</button>
+        <div class="hint" id="iMsg"></div>
+      </form>
+      <div class="panel">
+        <div class="toolbar">
+          <select class="grow" id="iFilter" aria-label="Filter imports by component"></select>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Date</th><th>Component</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Total (EGP)</th><th>Supplier</th><th>Ref.</th><th class="write"></th></tr></thead>
+          <tbody id="impBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONSUMPTION -->
+  <section data-panel="consumption" hidden>
+    <div class="view-head"><div><h2>Consumption</h2><p>Issue material from stock to a project.</p></div></div>
+    <div class="split">
+      <form class="panel panel-pad form write" id="fCons" autocomplete="off">
+        <h3>Issue to a project</h3>
+        <div><label for="cComp">Component</label><select id="cComp" required></select>
+          <div class="hint" id="cAvail"></div></div>
+        <div><label for="cProj">Project</label><select id="cProj" required></select>
+          <div class="hint"><button type="button" class="linkbtn" data-open="dlgProject">+ New project</button></div></div>
+        <div class="row2">
+          <div><label for="cQty">Quantity</label><input id="cQty" type="number" step="any" min="0" required inputmode="decimal"></div>
+          <div><label for="cDate">Date</label><input id="cDate" type="date" required></div>
+        </div>
+        <div><label for="cBy">Received by</label><input id="cBy" placeholder="e.g. Site engineer name"></div>
+        <div><label for="cNote">Note</label><input id="cNote" placeholder="Optional"></div>
+        <button class="btn primary" type="submit">Issue from stock</button>
+        <div class="hint" id="cMsg"></div>
+      </form>
+      <div class="panel">
+        <div class="toolbar">
+          <select class="grow" id="cFilterP" aria-label="Filter by project"></select>
+          <select class="grow" id="cFilterC" aria-label="Filter by component"></select>
+        </div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Date</th><th>Component</th><th>Project</th><th class="num">Qty</th><th>Received by</th><th class="write"></th></tr></thead>
+          <tbody id="consBody"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROJECTS -->
+  <section data-panel="projects" hidden>
+    <div class="view-head">
+      <div><h2>Projects</h2><p>What each project has consumed from the warehouse.</p></div>
+      <button class="btn primary write" data-open="dlgProject">+ New project</button>
+    </div>
+    <div class="split split-proj">
+      <div class="panel"><div class="plist" id="projList"></div></div>
+      <div class="panel" id="projDetail"></div>
+    </div>
+  </section>
+
+  <!-- SUPPLIERS -->
+  <section data-panel="suppliers" hidden>
+    <div class="view-head">
+      <div><h2>Suppliers</h2><p>What you bought from each supplier and how much of it is still in the warehouse. Stock is used oldest delivery first (FIFO).</p></div>
+    </div>
+    <div class="split split-proj">
+      <div class="panel">
+        <div class="toolbar"><input class="grow" id="supSearch" type="search" placeholder="Search supplier…" aria-label="Search suppliers"></div>
+        <div class="plist" id="supList"></div>
+      </div>
+      <div class="panel" id="supDetail"></div>
+    </div>
+  </section>
+
+  <!-- ANALYSIS -->
+  <section data-panel="analysis" hidden>
+    <div class="view-head">
+      <div><h2>Analysis</h2><p>Purchases, consumption and stock movement for the period you choose.</p></div>
+      <button class="btn sm" id="exportAna" hidden>Export CSV</button>
+    </div>
+    <div class="panel afilters">
+      <div class="chips" role="group" aria-label="Quick periods">
+        <button class="chip" data-preset="month">This month</button>
+        <button class="chip" data-preset="last">Last month</button>
+        <button class="chip" data-preset="q3">Last 3 months</button>
+        <button class="chip" data-preset="year">This year</button>
+        <button class="chip" data-preset="all">All time</button>
+      </div>
+      <div class="afields">
+        <div><label for="aFrom">From</label><input id="aFrom" type="date"></div>
+        <div><label for="aTo">To</label><input id="aTo" type="date"></div>
+        <div class="awide"><label for="aComp">Component</label><select id="aComp"></select></div>
+      </div>
+    </div>
+    <div id="anaBody"></div>
+  </section>
+</main>
+
+<dialog id="dlgComponent">
+  <form id="fComponent" method="dialog" autocomplete="off">
+    <div class="dh"><h2>New component</h2></div>
+    <div class="db form">
+      <div><label for="nName">Name</label><input id="nName" required placeholder="e.g. Cable 3×2.5 mm² Cu"></div>
+      <div class="row2">
+        <div><label for="nCode">Code / SKU</label><input id="nCode" placeholder="e.g. CBL-325"></div>
+        <div><label for="nUnit">Unit</label><select id="nUnit"><option>pcs</option><option>m</option><option>kg</option><option>L</option><option>m²</option><option>m³</option><option>box</option><option>roll</option><option>set</option><option>bag</option></select></div>
+      </div>
+      <div><label for="nMin">Low-stock alert at</label><input id="nMin" type="number" step="any" min="0" placeholder="0 = no alert"></div>
+      <div class="hint" id="nMsg"></div>
+    </div>
+    <div class="df"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit" value="ok">Save component</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgProject">
+  <form id="fProject" method="dialog" autocomplete="off">
+    <div class="dh"><h2>New project</h2></div>
+    <div class="db form">
+      <div><label for="pName">Project name</label><input id="pName" required placeholder="e.g. New Cairo Villa 14"></div>
+      <div class="row2">
+        <div><label for="pCode">Project no.</label><input id="pCode" placeholder="e.g. P-2026-031"></div>
+        <div><label for="pClient">Client / site</label><input id="pClient" placeholder="Optional"></div>
+      </div>
+      <div class="hint" id="pMsg"></div>
+    </div>
+    <div class="df"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit" value="ok">Save project</button></div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const fmt = n => (Number(n) || 0).toLocaleString("en-US", {maximumFractionDigits: 3});
+  const money = n => (Number(n) || 0).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const hasPrice = i => i.price !== undefined && i.price !== null && i.price !== "" && !isNaN(+i.price);
+  const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); };
+  const fdate = s => { if (!s) return ""; const d = new Date(s + "T00:00:00"); return isNaN(d) ? esc(s) : d.toLocaleDateString("en-GB", {day:"2-digit", month:"short", year:"numeric"}); };
+  const byDate = (a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || 0) - (a.createdAt || 0);
+
+  const COLS = ["components", "projects", "imports", "consumptions"];
+  const S = {components: [], projects: [], imports: [], consumptions: []};
+  let backend = null, readOnly = false, downloads = null;
+  const ui = {view: "stock", filter: "all", search: "", selComp: null, selProj: null, selSup: null, supSearch: ""};
+
+  /* ---------- status + toast ---------- */
+  function setSync(state, text) { $("#sync").dataset.s = state; $("#syncText").textContent = text; }
+  let toastT;
+  function toast(msg) {
+    let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role","status"); document.body.appendChild(t); }
+    t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600);
+  }
+
+  /* ---------- backends ---------- */
+  const SB_URL = "https://qvrmyjpgyjptxopeqzgw.supabase.co";
+  const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF2cm15anBneWpwdHhvcGVxemd3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2ODIwMDYsImV4cCI6MjExMTI1ODAwNn0.KjKgRHKtnZ5VdY9Rg3q8y3_nycBYFNNA6hKWtQtDaUw";
+  const SB = supabase.createClient(SB_URL, SB_KEY);
+  const chk = r => { if (r.error) throw r.error; return r; };
+  async function loadAll() {
+    await Promise.all(COLS.map(async col => {
+      let all = [], from = 0;
+      for (;;) {
+        const r = await SB.from("wh_docs").select("id,data").eq("col", col).order("created_at", {ascending: true}).order("id").range(from, from + 999);
+        if (r.error) throw r.error;
+        all = all.concat(r.data); if (r.data.length < 1000) break; from += 1000;
+      }
+      S[col] = all.map(d => ({id: d.id, ...d.data}));
+    }));
+    render();
+  }
+  function initDb() {
+    let t;
+    const reload = () => { clearTimeout(t); t = setTimeout(() => loadAll().then(() => setSync("live", "Saved · live")).catch(e => { console.warn(e); setSync("error", "Sync stopped — reopen the page"); }), 250); };
+    loadAll().then(() => setSync("live", "Saved · live")).catch(e => { console.warn(e); setSync("error", "Can't reach saved data yet"); });
+    SB.channel("wh-docs").on("postgres_changes", {event: "*", schema: "public", table: "wh_docs"}, reload).subscribe();
+    backend = {
+      add: async (col, data) => { chk(await SB.from("wh_docs").insert({col, data})); reload(); },
+      del: async (col, id) => { chk(await SB.from("wh_docs").delete().eq("id", id)); reload(); },
+    };
+  }
+
+  /* ---------- derived ---------- */
+  const compById = id => S.components.find(c => c.id === id);
+  const projById = id => S.projects.find(p => p.id === id);
+  const compName = id => compById(id)?.name || "Deleted component";
+  const projName = id => projById(id)?.name || "Deleted project";
+  function stockMap() {
+    const m = {};
+    const blank = () => ({imp: 0, con: 0, pq: 0, pv: 0});
+    S.components.forEach(c => m[c.id] = blank());
+    S.imports.forEach(i => { const o = (m[i.componentId] ||= blank()); o.imp += +i.qty || 0; if (hasPrice(i)) { o.pq += +i.qty || 0; o.pv += (+i.qty || 0) * +i.price; } });
+    S.consumptions.forEach(c => { (m[c.componentId] ||= blank()).con += +c.qty || 0; });
+    Object.values(m).forEach(v => {
+      v.rem = Math.round((v.imp - v.con) * 1000) / 1000;
+      v.avg = v.pq > 0 ? v.pv / v.pq : null;          // weighted average import price
+      v.val = v.avg !== null ? Math.max(0, v.rem) * v.avg : 0;
+    });
+    return m;
+  }
+  function status(c, s) {
+    if (s.rem < 0) return ["out", "Short"];
+    if (s.rem === 0) return ["out", s.imp ? "Out" : "No stock"];
+    if (+c.minQty > 0 && s.rem <= +c.minQty) return ["low", "Low"];
+    return ["ok", "In stock"];
+  }
+  const exTag = x => x.example ? '<span class="pill ex">Example</span>' : "";
+  const sortedComps = () => [...S.components].sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  const sortedProjs = () => [...S.projects].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  /* ---------- selects (keep current value) ---------- */
+  function fillSelect(sel, items, label, placeholder) {
+    const v = sel.value;
+    sel.innerHTML = (placeholder ? `<option value="">${esc(placeholder)}</option>` : "") + items.map(x => `<option value="${esc(x.id)}">${esc(label(x))}</option>`).join("");
+    if ([...sel.options].some(o => o.value === v)) sel.value = v;
+  }
+  function populateSelects() {
+    const cl = c => (c.code ? c.code + " · " : "") + c.name + " (" + (c.unit || "pcs") + ")";
+    const pl = p => (p.code ? p.code + " · " : "") + p.name;
+    fillSelect($("#iComp"), sortedComps(), cl, S.components.length ? "Choose component…" : "Add a component first");
+    fillSelect($("#cComp"), sortedComps(), cl, S.components.length ? "Choose component…" : "Add a component first");
+    fillSelect($("#cProj"), sortedProjs(), pl, S.projects.length ? "Choose project…" : "Add a project first");
+    fillSelect($("#iFilter"), sortedComps(), cl, "All components");
+    fillSelect($("#cFilterC"), sortedComps(), cl, "All components");
+    fillSelect($("#cFilterP"), sortedProjs(), pl, "All projects");
+  }
+
+  /* ---------- render: stock ---------- */
+  function renderStock(sm) {
+    const ym = today().slice(0, 7);
+    $("#kComp").textContent = S.components.length;
+    $("#kLow").textContent = S.components.filter(c => status(c, sm[c.id])[0] !== "ok").length;
+    $("#kVal").textContent = Math.round(Object.values(sm).reduce((a, v) => a + v.val, 0)).toLocaleString("en-US");
+    $("#kProj").textContent = S.projects.length;
+    const q = ui.search.trim().toLowerCase();
+    const rows = sortedComps().filter(c => {
+      if (q && !((c.name || "").toLowerCase().includes(q) || (c.code || "").toLowerCase().includes(q))) return false;
+      const st = status(c, sm[c.id])[0];
+      if (ui.filter === "low") return st === "low";
+      if (ui.filter === "out") return st === "out";
+      return true;
+    });
+    const body = $("#stockBody");
+    if (!S.components.length) {
+      body.innerHTML = `<tr><td colspan="8"><div class="empty"><b>No components yet</b>Add the materials you keep in the warehouse (cables, pipes, fittings…), then record imports to build up stock.</div></td></tr>`;
+      return;
+    }
+    if (!rows.length) { body.innerHTML = `<tr><td colspan="8"><div class="empty">No components match this filter.</div></td></tr>`; return; }
+    body.innerHTML = rows.map(c => {
+      const s = sm[c.id], [cls, txt] = status(c, s), u = `<span class="unit">${esc(c.unit || "pcs")}</span>`;
+      return `<tr class="click${ui.selComp === c.id ? " sel" : ""}" data-comp="${esc(c.id)}" tabindex="0">
+        <td class="mono">${esc(c.code || "—")}</td><td>${esc(c.name)}${exTag(c)}</td>
+        <td class="num">${fmt(s.imp)}${u}</td><td class="num">${fmt(s.con)}${u}</td>
+        <td class="num ${s.rem < 0 ? "neg" : ""}"><b>${fmt(s.rem)}</b>${u}</td>
+        <td class="num">${s.avg !== null ? money(s.avg) : "—"}</td>
+        <td class="num">${s.avg !== null ? money(s.val) : "—"}</td>
+        <td><span class="pill ${cls}">${txt}</span></td></tr>`;
+    }).join("");
+  }
+
+  function renderDetail(sm) {
+    const box = $("#detail"), c = compById(ui.selComp);
+    if (!c) { box.hidden = true; return; }
+    box.hidden = false;
+    const s = sm[c.id], u = esc(c.unit || "pcs"), [cls, txt] = status(c, s);
+    const byProj = {};
+    S.consumptions.filter(x => x.componentId === c.id).forEach(x => byProj[x.projectId] = (byProj[x.projectId] || 0) + (+x.qty || 0));
+    const pr = Object.entries(byProj).sort((a, b) => b[1] - a[1]);
+    const max = Math.max(1, ...pr.map(p => p[1]));
+    const moves = [
+      ...S.imports.filter(x => x.componentId === c.id).map(x => ({...x, kind: "in"})),
+      ...S.consumptions.filter(x => x.componentId === c.id).map(x => ({...x, kind: "out"})),
+    ].sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0));
+    let bal = 0;
+    moves.forEach(m => { bal += (m.kind === "in" ? 1 : -1) * (+m.qty || 0); m.bal = Math.round(bal * 1000) / 1000; });
+    const hasMoves = moves.length > 0;
+    box.innerHTML = `
+      <div class="detail-head">
+        <div><h3>${esc(c.code || "Component")}</h3><h2>${esc(c.name)}${exTag(c)}</h2>
+          <div class="sub" style="margin-top:4px">Unit: ${u}${+c.minQty > 0 ? ` · Low-stock alert at ${fmt(c.minQty)} ${u}` : ""}</div>
+          <div class="sub">${s.avg !== null ? `Average import price: EGP ${money(s.avg)} / ${u} · Stock value: EGP ${money(s.val)}` : "No import prices recorded yet"}</div></div>
+        <div style="text-align:right"><div class="big ${s.rem < 0 ? "neg" : ""}">${fmt(s.rem)}<span class="unit" style="font-size:14px">${u}</span></div>
+          <div style="margin-top:6px"><span class="pill ${cls}">${txt}</span></div>
+          <div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end">
+            <button class="btn sm write" data-del="components:${esc(c.id)}" ${hasMoves ? 'disabled title="Delete its imports and consumptions first"' : ""}>Delete component</button>
+            <button class="btn sm" id="closeDetail">Close</button></div></div>
+      </div>
+      <div class="detail-grid">
+        <div><h3>Consumed by project</h3>
+          ${pr.length ? `<div class="bars">${pr.map(([pid, q]) => `<div class="barrow"><span>${esc(projName(pid))}</span><span class="num" style="font-family:var(--f-mono)">${fmt(q)} <span class="unit">${u}</span></span><div class="track"><div class="fill" style="width:${(q / max * 100).toFixed(1)}%"></div></div></div>`).join("")}</div>` : `<div class="sub">Not issued to any project yet.</div>`}
+        </div>
+        <div><h3>Movement history</h3>
+          ${hasMoves ? `<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Movement</th><th class="num">Qty</th><th class="num">Balance</th></tr></thead><tbody>
+            ${moves.slice().reverse().map(m => `<tr><td class="mono">${fdate(m.date)}</td>
+              <td>${m.kind === "in" ? `Import${m.supplier ? " · " + esc(m.supplier) : ""}${hasPrice(m) ? `<div class="sub">@ EGP ${money(m.price)}</div>` : ""}` : `To ${esc(projName(m.projectId))}`}</td>
+              <td class="num ${m.kind === "in" ? "qin" : "qout"}">${m.kind === "in" ? "+" : "−"}${fmt(m.qty)}</td>
+              <td class="num ${m.bal < 0 ? "neg" : ""}">${fmt(m.bal)}</td></tr>`).join("")}
+          </tbody></table></div>` : `<div class="sub">No movements yet. Record an import to bring this into stock.</div>`}
+        </div>
+      </div>`;
+  }
+
+  /* ---------- render: imports ---------- */
+  function renderImports() {
+    const f = $("#iFilter").value;
+    const rows = S.imports.filter(i => !f || i.componentId === f).sort(byDate);
+    $("#impBody").innerHTML = rows.length ? rows.map(i => {
+      const c = compById(i.componentId);
+      return `<tr><td class="mono">${fdate(i.date)}</td><td>${esc(compName(i.componentId))}${exTag(i)}${i.note ? `<div class="sub">${esc(i.note)}</div>` : ""}</td>
+        <td class="num qin">+${fmt(i.qty)}<span class="unit">${esc(c?.unit || "")}</span></td>
+        <td class="num">${hasPrice(i) ? money(i.price) : "—"}</td>
+        <td class="num"><b>${hasPrice(i) ? money((+i.qty || 0) * +i.price) : "—"}</b></td>
+        <td>${esc(i.supplier || "—")}</td><td class="mono">${esc(i.ref || "—")}</td>
+        <td class="write"><button class="btn sm" data-del="imports:${esc(i.id)}">Delete</button></td></tr>`;
+    }).join("") + (rows.some(hasPrice) ? `<tr><td colspan="4" style="text-align:right;color:var(--muted);font-weight:600">Total of listed imports</td><td class="num"><b>${money(rows.filter(hasPrice).reduce((a, i) => a + (+i.qty || 0) * +i.price, 0))}</b></td><td colspan="3"></td></tr>` : "")
+      : `<tr><td colspan="8"><div class="empty"><b>No imports recorded</b>Use the form to log each delivery that arrives.</div></td></tr>`;
+  }
+
+  /* ---------- render: consumption ---------- */
+  function renderAvail(sm) {
+    const id = $("#cComp").value, h = $("#cAvail");
+    if (!id) { h.textContent = ""; h.className = "hint"; return; }
+    const c = compById(id), r = sm[id]?.rem ?? 0;
+    h.textContent = `Available: ${fmt(r)} ${c?.unit || ""}`;
+    h.className = "hint " + (r > 0 ? "ok" : "err");
+  }
+  function renderConsumptions() {
+    const fp = $("#cFilterP").value, fc = $("#cFilterC").value;
+    const rows = S.consumptions.filter(x => (!fp || x.projectId === fp) && (!fc || x.componentId === fc)).sort(byDate);
+    $("#consBody").innerHTML = rows.length ? rows.map(x => {
+      const c = compById(x.componentId);
+      return `<tr><td class="mono">${fdate(x.date)}</td><td>${esc(compName(x.componentId))}${exTag(x)}${x.note ? `<div class="sub">${esc(x.note)}</div>` : ""}</td>
+        <td>${esc(projName(x.projectId))}</td>
+        <td class="num qout">−${fmt(x.qty)}<span class="unit">${esc(c?.unit || "")}</span></td>
+        <td>${esc(x.by || "—")}</td>
+        <td class="write"><button class="btn sm" data-del="consumptions:${esc(x.id)}">Delete</button></td></tr>`;
+    }).join("") : `<tr><td colspan="6"><div class="empty"><b>Nothing issued yet</b>Each time material leaves for a site, log it here against its project.</div></td></tr>`;
+  }
+
+  /* ---------- render: projects ---------- */
+  function projSummary(pid) {
+    const list = S.consumptions.filter(x => x.projectId === pid);
+    const comps = {};
+    list.forEach(x => { const o = comps[x.componentId] ||= {qty: 0, n: 0, last: ""}; o.qty += +x.qty || 0; o.n++; if ((x.date || "") > o.last) o.last = x.date; });
+    const dates = list.map(x => x.date).filter(Boolean).sort();
+    return {list, comps, first: dates[0], last: dates[dates.length - 1]};
+  }
+  function renderProjects() {
+    const projs = sortedProjs();
+    if (!projs.find(p => p.id === ui.selProj)) ui.selProj = projs[0]?.id || null;
+    $("#projList").innerHTML = projs.length ? projs.map(p => {
+      const s = projSummary(p.id);
+      return `<button class="pitem" data-proj="${esc(p.id)}" aria-current="${p.id === ui.selProj}">
+        <b>${esc(p.name)}${exTag(p)}</b><span class="sub">${esc(p.code || "")}${p.code ? " · " : ""}${Object.keys(s.comps).length} components · ${s.list.length} issues</span></button>`;
+    }).join("") : `<div class="empty"><b>No projects</b>Create a project, then issue material to it.</div>`;
+    const box = $("#projDetail"), p = projById(ui.selProj);
+    if (!p) { box.innerHTML = `<div class="empty">Select or create a project to see its consumption.</div>`; return; }
+    const s = projSummary(p.id);
+    const rows = Object.entries(s.comps).map(([cid, o]) => ({cid, ...o, c: compById(cid)})).sort((a, b) => (a.c?.name || "").localeCompare(b.c?.name || ""));
+    const totals = stockMap();
+    rows.forEach(r => { const a = totals[r.cid]?.avg; r.cost = a != null ? r.qty * a : null; });
+    const projCost = rows.reduce((a, r) => a + (r.cost || 0), 0);
+    box.innerHTML = `
+      <div class="ptop"><div><h3>${esc(p.code || "Project")}</h3><h2>${esc(p.name)}${exTag(p)}</h2>${p.client ? `<div class="sub" style="margin-top:4px">${esc(p.client)}</div>` : ""}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${downloads && rows.length ? `<button class="btn sm" id="exportProj">Export CSV</button>` : ""}
+          <button class="btn sm write" data-del="projects:${esc(p.id)}" ${s.list.length ? 'disabled title="Delete its consumption records first"' : ""}>Delete project</button></div></div>
+      <div class="pstats">
+        <div><b>${rows.length}</b><span>Components used</span></div>
+        <div><b>${s.list.length}</b><span>Issues</span></div>
+        <div><b>${money(projCost)}</b><span>Material cost (EGP)</span></div>
+        <div><b>${s.first ? fdate(s.first) : "—"}</b><span>First issue</span></div>
+        <div><b>${s.last ? fdate(s.last) : "—"}</b><span>Last issue</span></div>
+      </div>
+      ${rows.length ? `
+      <div class="section-label"><h3>Total consumed by component</h3></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Code</th><th>Component</th><th class="num">Consumed</th><th class="num">Cost (EGP)</th><th class="num">Share of all use</th><th class="num">Issues</th><th>Last issue</th></tr></thead><tbody>
+        ${rows.map(r => { const all = totals[r.cid]?.con || 0; return `<tr><td class="mono">${esc(r.c?.code || "—")}</td><td>${esc(r.c?.name || "Deleted component")}</td>
+          <td class="num qout">${fmt(r.qty)}<span class="unit">${esc(r.c?.unit || "")}</span></td>
+          <td class="num">${r.cost != null ? money(r.cost) : "—"}</td>
+          <td class="num">${all ? Math.round(r.qty / all * 100) : 0}%</td><td class="num">${r.n}</td><td class="mono">${fdate(r.last)}</td></tr>`; }).join("")}
+      </tbody></table></div>
+      <div class="sub" style="padding:8px 16px 14px">Cost = quantity consumed × the component's average import price.</div>
+      <div class="section-label" style="border-top:1px solid var(--line)"><h3>Issue log</h3></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Component</th><th class="num">Qty</th><th>Received by</th></tr></thead><tbody>
+        ${s.list.sort(byDate).map(x => { const c = compById(x.componentId); return `<tr><td class="mono">${fdate(x.date)}</td><td>${esc(compName(x.componentId))}${x.note ? `<div class="sub">${esc(x.note)}</div>` : ""}</td><td class="num">${fmt(x.qty)}<span class="unit">${esc(c?.unit || "")}</span></td><td>${esc(x.by || "—")}</td></tr>`; }).join("")}
+      </tbody></table></div>` : `<div class="empty"><b>Nothing consumed yet</b>Issue material to this project from the Consumption tab.</div>`}`;
+  }
+
+  /* ---------- suppliers (FIFO lots) ---------- */
+  const lotOrder = (a, b) => (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0);
+  function lotsLeft() {
+    // Consumption is drawn from the oldest import of each component first.
+    const used = {}, left = {};
+    S.consumptions.forEach(c => used[c.componentId] = (used[c.componentId] || 0) + (+c.qty || 0));
+    const byComp = {};
+    S.imports.forEach(i => (byComp[i.componentId] ||= []).push(i));
+    Object.entries(byComp).forEach(([cid, list]) => {
+      let need = used[cid] || 0;
+      list.sort(lotOrder).forEach(i => { const q = +i.qty || 0, take = Math.min(q, need); need -= take; left[i.id] = Math.round((q - take) * 1000) / 1000; });
+    });
+    return left;
+  }
+  const supKey = i => (i.supplier || "").trim().toLowerCase() || "__none__";
+  function supplierGroups() {
+    const g = {};
+    [...S.imports].sort(lotOrder).forEach(i => {
+      const k = supKey(i);
+      (g[k] ||= {key: k, name: k === "__none__" ? "No supplier recorded" : i.supplier.trim(), imports: []}).imports.push(i);
+    });
+    return g;
+  }
+  function renderSuppliers() {
+    const groups = supplierGroups(), left = lotsLeft();
+    $("#supNames").innerHTML = Object.values(groups).filter(g => g.key !== "__none__").map(g => `<option value="${esc(g.name)}"></option>`).join("");
+    const spend = g => g.imports.reduce((a, i) => a + (hasPrice(i) ? (+i.qty || 0) * +i.price : 0), 0);
+    const all = Object.values(groups).sort((a, b) => spend(b) - spend(a) || a.name.localeCompare(b.name));
+    if (!all.find(g => g.key === ui.selSup)) ui.selSup = all[0]?.key || null;
+    const q = ui.supSearch.trim().toLowerCase();
+    const shown = all.filter(g => !q || g.name.toLowerCase().includes(q));
+    $("#supList").innerHTML = shown.length ? shown.map(g => `<button class="pitem" data-sup="${esc(g.key)}" aria-current="${g.key === ui.selSup}">
+        <b>${esc(g.name)}${g.imports.every(i => i.example) ? '<span class="pill ex">Example</span>' : ""}</b>
+        <span class="sub">${g.imports.length} deliveries · EGP ${money(spend(g))}</span></button>`).join("")
+      : `<div class="empty">${all.length ? "No supplier matches." : "<b>No suppliers yet</b>Suppliers appear here once you record imports with a supplier name."}</div>`;
+
+    const box = $("#supDetail"), g = groups[ui.selSup];
+    if (!g) { box.innerHTML = `<div class="empty">Record an import with a supplier name to see it here.</div>`; return; }
+    const comps = {};
+    g.imports.forEach(i => {
+      const o = comps[i.componentId] ||= {bought: 0, left: 0, pq: 0, pv: 0, n: 0};
+      o.bought += +i.qty || 0; o.left += left[i.id] ?? (+i.qty || 0); o.n++;
+      if (hasPrice(i)) { o.pq += +i.qty || 0; o.pv += (+i.qty || 0) * +i.price; }
+    });
+    const rows = Object.entries(comps).map(([cid, o]) => ({cid, c: compById(cid), ...o, avg: o.pq ? o.pv / o.pq : null}))
+      .sort((a, b) => (a.c?.name || "").localeCompare(b.c?.name || ""));
+    const total = spend(g);
+    const leftVal = rows.reduce((a, r) => a + (r.avg != null ? r.left * r.avg : 0), 0);
+    const dates = g.imports.map(i => i.date).filter(Boolean).sort();
+    box.innerHTML = `
+      <div class="ptop"><div><h3>Supplier</h3><h2>${esc(g.name)}</h2></div>
+        ${downloads ? `<button class="btn sm" id="exportSup">Export CSV</button>` : ""}</div>
+      <div class="pstats">
+        <div><b>${g.imports.length}</b><span>Deliveries</span></div>
+        <div><b>${money(total)}</b><span>Total purchased (EGP)</span></div>
+        <div><b>${money(leftVal)}</b><span>Still in stock (EGP)</span></div>
+        <div><b>${dates.length ? fdate(dates[dates.length - 1]) : "—"}</b><span>Last delivery</span></div>
+      </div>
+      <div class="section-label"><h3>Components from this supplier</h3></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Code</th><th>Component</th><th class="num">Purchased</th><th class="num">Used</th><th class="num">Left</th><th class="num">Avg price</th><th class="num">Spent (EGP)</th></tr></thead><tbody>
+        ${rows.map(r => { const u = `<span class="unit">${esc(r.c?.unit || "")}</span>`, used = Math.round((r.bought - r.left) * 1000) / 1000;
+          return `<tr class="click" data-gocomp="${esc(r.cid)}" tabindex="0" title="Open in Stock"><td class="mono">${esc(r.c?.code || "—")}</td><td>${esc(r.c?.name || "Deleted component")}</td>
+          <td class="num">${fmt(r.bought)}${u}</td><td class="num qout">${fmt(used)}${u}</td>
+          <td class="num"><b>${fmt(r.left)}</b>${u} ${r.left <= 0 ? '<span class="pill out">Used up</span>' : ""}</td>
+          <td class="num">${r.avg != null ? money(r.avg) : "—"}</td><td class="num">${r.avg != null ? money(r.pv) : "—"}</td></tr>`; }).join("")}
+      </tbody></table></div>
+      <div class="section-label" style="border-top:1px solid var(--line)"><h3>Purchase history</h3></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Component</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Total (EGP)</th><th class="num">Left of this delivery</th><th>Ref.</th></tr></thead><tbody>
+        ${[...g.imports].sort(byDate).map(i => { const c = compById(i.componentId), u = `<span class="unit">${esc(c?.unit || "")}</span>`, l = left[i.id] ?? (+i.qty || 0);
+          return `<tr><td class="mono">${fdate(i.date)}</td><td>${esc(compName(i.componentId))}${exTag(i)}</td>
+          <td class="num qin">${fmt(i.qty)}${u}</td><td class="num">${hasPrice(i) ? money(i.price) : "—"}</td>
+          <td class="num">${hasPrice(i) ? money((+i.qty || 0) * +i.price) : "—"}</td>
+          <td class="num">${fmt(l)}${u}</td><td class="mono">${esc(i.ref || "—")}</td></tr>`; }).join("")}
+      </tbody></table></div>`;
+  }
+
+  /* ---------- analysis ---------- */
+  const A = {preset: "month", sort: "conVal", dir: -1, rows: [], buckets: [], range: null};
+  const isoUTC = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+  function presetRange(p) {
+    const [y, m] = today().split("-").map(Number);
+    if (p === "month") return [isoUTC(y, m, 1), isoUTC(y, m + 1, 0)];
+    if (p === "last") return [isoUTC(y, m - 1, 1), isoUTC(y, m, 0)];
+    if (p === "q3") return [isoUTC(y, m - 2, 1), isoUTC(y, m + 1, 0)];
+    if (p === "year") return [isoUTC(y, 1, 1), isoUTC(y, 12, 31)];
+    const ds = [...S.imports, ...S.consumptions].map(x => x.date).filter(Boolean).sort();
+    return [ds[0] || today(), ds[ds.length - 1] || today()];
+  }
+  function applyPreset(p) {
+    A.preset = p; const [f, t] = presetRange(p);
+    $("#aFrom").value = f; $("#aTo").value = t;
+    $$("[data-preset]").forEach(c => c.setAttribute("aria-pressed", c.dataset.preset === p));
+    renderAnalysis();
+  }
+  const addDays = (s, n) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const monday = s => { const d = new Date(s + "T00:00:00Z"); return addDays(s, -((d.getUTCDay() + 6) % 7)); };
+  const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  function makeBuckets(from, to) {
+    const days = (new Date(to) - new Date(from)) / 864e5;
+    const out = [];
+    if (days <= 62) {
+      for (let w = monday(from); w <= to; w = addDays(w, 7)) { const s = w < from ? from : w; out.push({key: w, label: `${+s.slice(8)} ${MON[+s.slice(5, 7) - 1]}`, tip: `Week of ${fdate(s)}`, buy: 0, use: 0}); }
+      return {kind: "week", list: out, keyOf: d => monday(d)};
+    }
+    let [y, m] = from.split("-").map(Number);
+    const [ty, tm] = to.split("-").map(Number);
+    while (y < ty || (y === ty && m <= tm)) { const k = `${y}-${String(m).padStart(2, "0")}`; out.push({key: k, label: `${MON[m - 1]} ${String(y).slice(2)}`, tip: `${MON[m - 1]} ${y}`, buy: 0, use: 0}); if (++m > 12) { m = 1; y++; } }
+    return {kind: "month", list: out, keyOf: d => d.slice(0, 7)};
+  }
+  function renderAnalysis() {
+    fillSelect($("#aComp"), sortedComps(), c => (c.code ? c.code + " · " : "") + c.name, "All components");
+    const from = $("#aFrom").value, to = $("#aTo").value, comp = $("#aComp").value, box = $("#anaBody");
+    if (!from || !to || from > to) { box.innerHTML = `<div class="panel empty"><b>Choose a valid period</b>The "From" date must be on or before the "To" date.</div>`; $("#exportAna").hidden = true; return; }
+    A.range = [from, to];
+    const sm = stockMap(), inR = d => !!d && d >= from && d <= to;
+    const imps = S.imports.filter(i => !comp || i.componentId === comp), cons = S.consumptions.filter(x => !comp || x.componentId === comp);
+    const pI = imps.filter(i => inR(i.date)), pC = cons.filter(x => inR(x.date));
+    const val = i => hasPrice(i) ? (+i.qty || 0) * +i.price : 0;
+    const cost = x => sm[x.componentId]?.avg != null ? (+x.qty || 0) * sm[x.componentId].avg : 0;
+    const buyTot = pI.reduce((a, i) => a + val(i), 0), useTot = pC.reduce((a, x) => a + cost(x), 0);
+
+    // per component
+    const R = {};
+    const row = cid => R[cid] ||= {cid, c: compById(cid), open: 0, imp: 0, con: 0, purVal: 0, conVal: 0, pq: 0};
+    imps.forEach(i => { if ((i.date || "") < from) row(i.componentId).open += +i.qty || 0; else if (inR(i.date)) { const r = row(i.componentId); r.imp += +i.qty || 0; r.purVal += val(i); if (hasPrice(i)) r.pq += +i.qty || 0; } });
+    cons.forEach(x => { if ((x.date || "") < from) row(x.componentId).open -= +x.qty || 0; else if (inR(x.date)) { const r = row(x.componentId); r.con += +x.qty || 0; r.conVal += cost(x); } });
+    const rows = Object.values(R).map(r => ({...r, close: r.open + r.imp - r.con, avgP: r.pq ? r.purVal / r.pq : null, name: r.c?.name || "Deleted component"}))
+      .filter(r => r.open || r.imp || r.con);
+    A.rows = rows;
+
+    // buckets
+    const B = makeBuckets(from, to), bm = Object.fromEntries(B.list.map(b => [b.key, b]));
+    pI.forEach(i => { const b = bm[B.keyOf(i.date)]; if (b) b.buy += val(i); });
+    pC.forEach(x => { const b = bm[B.keyOf(x.date)]; if (b) b.use += cost(x); });
+    A.buckets = B.list;
+
+    // projects + suppliers
+    const P = {}; pC.forEach(x => { const o = P[x.projectId] ||= {v: 0, n: 0}; o.v += cost(x); o.n++; });
+    const projRows = Object.entries(P).sort((a, b) => b[1].v - a[1].v);
+    const SP = {}; pI.forEach(i => { const k = supKey(i); const o = SP[k] ||= {name: k === "__none__" ? "No supplier recorded" : i.supplier.trim(), v: 0, n: 0}; o.v += val(i); o.n++; });
+    const supRows = Object.values(SP).sort((a, b) => b.v - a.v);
+    const barList = (items, color, empty) => {
+      if (!items.length) return `<div class="sub">${empty}</div>`;
+      const mx = Math.max(1, ...items.map(i => i.v));
+      return `<div class="bars">${items.slice(0, 8).map(i => `<div class="barrow"><span>${esc(i.name)} <span class="sub">· ${i.n}×</span></span><span style="font-family:var(--f-mono)">${money(i.v)}</span><div class="track"><div class="fill" style="width:${(i.v / mx * 100).toFixed(1)}%;background:${color}"></div></div></div>`).join("")}</div>`;
+    };
+
+    $("#exportAna").hidden = !downloads || !rows.length;
+    const cname = comp ? ` · ${esc(compName(comp))}` : "";
+    box.innerHTML = `
+      <div class="kpis">
+        <div class="kpi"><b>${money(buyTot)}</b><span>Purchased (EGP)</span></div>
+        <div class="kpi"><b>${money(useTot)}</b><span>Consumed value (EGP)</span></div>
+        <div class="kpi"><b>${pI.length}</b><span>Deliveries</span></div>
+        <div class="kpi"><b>${pC.length}</b><span>Issues to projects</span></div>
+      </div>
+      <div class="panel">
+        <div class="ptop" style="align-items:center"><div><h3>${B.kind === "week" ? "Weekly" : "Monthly"} · EGP${cname}</h3><h2>Purchases vs consumption</h2></div>
+          <div class="legend"><span><i style="background:var(--c-buy)"></i>Purchased</span><span><i style="background:var(--c-use)"></i>Consumed value</span></div></div>
+        <div class="chart-box" id="chartBox"></div>
+      </div>
+      <div class="a-grid">
+        <div class="panel panel-pad"><h3>Consumption by project (EGP)</h3>${barList(projRows.map(([pid, o]) => ({name: projName(pid), v: o.v, n: o.n})), "var(--c-use)", "No material issued in this period.")}</div>
+        <div class="panel panel-pad"><h3>Purchases by supplier (EGP)</h3>${barList(supRows, "var(--c-buy)", "No deliveries in this period.")}</div>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <div class="ptop"><div><h3>${fdate(from)} – ${fdate(to)}</h3><h2>Component movement</h2></div></div>
+        <div class="tbl-wrap"><table id="anaTable"><thead><tr>
+          <th class="sort" data-sort="name">Component</th><th class="num sort" data-sort="open">Opening</th><th class="num sort" data-sort="imp">Imported</th>
+          <th class="num sort" data-sort="con">Consumed</th><th class="num sort" data-sort="close">Closing</th><th class="num sort" data-sort="avgP">Avg buy price</th>
+          <th class="num sort" data-sort="purVal">Purchased (EGP)</th><th class="num sort" data-sort="conVal">Consumed (EGP)</th></tr></thead><tbody id="anaRows"></tbody></table></div>
+        <div class="sub" style="padding:8px 16px 14px">Opening = stock at the start of the period. Consumed value = quantity × the component's average import price.</div>
+      </div>`;
+    renderAnaRows();
+    drawChart();
+  }
+  function renderAnaRows() {
+    const tb = $("#anaRows"); if (!tb) return;
+    $$("#anaTable th.sort").forEach(th => th.dataset.sort === A.sort ? th.setAttribute("aria-sort", A.dir > 0 ? "ascending" : "descending") : th.removeAttribute("aria-sort"));
+    const rows = [...A.rows].sort((a, b) => {
+      const x = a[A.sort], y = b[A.sort];
+      if (typeof x === "string") return A.dir * x.localeCompare(y);
+      return A.dir * ((x ?? -Infinity) - (y ?? -Infinity));
+    });
+    if (!rows.length) { tb.innerHTML = `<tr><td colspan="8"><div class="empty"><b>No movement in this period</b>Try a wider period or another component.</div></td></tr>`; return; }
+    tb.innerHTML = rows.map(r => { const u = `<span class="unit">${esc(r.c?.unit || "")}</span>`;
+      return `<tr class="click" data-gocomp="${esc(r.cid)}" tabindex="0" title="Open in Stock"><td>${esc(r.name)}${r.c?.code ? `<div class="sub">${esc(r.c.code)}</div>` : ""}</td>
+        <td class="num">${fmt(r.open)}${u}</td><td class="num qin">${r.imp ? "+" + fmt(r.imp) : "—"}${r.imp ? u : ""}</td>
+        <td class="num qout">${r.con ? "−" + fmt(r.con) : "—"}${r.con ? u : ""}</td><td class="num ${r.close < 0 ? "neg" : ""}"><b>${fmt(r.close)}</b>${u}</td>
+        <td class="num">${r.avgP != null ? money(r.avgP) : "—"}</td><td class="num">${r.purVal ? money(r.purVal) : "—"}</td><td class="num">${r.conVal ? money(r.conVal) : "—"}</td></tr>`; }).join("");
+  }
+  function niceMax(v) { if (v <= 0) return {max: 1, step: 0.25}; const raw = v / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; return {max: step * Math.ceil(v / step), step}; }
+  const short = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + "k" : String(Math.round(n * 100) / 100);
+  function drawChart() {
+    const box = $("#chartBox"); if (!box || ui.view !== "analysis") return;
+    const data = A.buckets, W = Math.max(300, box.clientWidth - 32), H = 240, ml = 48, mr = 8, mt = 12, mb = 28;
+    const iw = W - ml - mr, ih = H - mt - mb;
+    const peak = Math.max(0, ...data.map(d => Math.max(d.buy, d.use)));
+    if (!data.length || peak === 0) { box.innerHTML = `<div class="empty">No priced purchases or consumption in this period.</div>`; return; }
+    const {max, step} = niceMax(peak), y = v => mt + ih - v / max * ih;
+    const band = iw / data.length, gw = Math.min(56, band * 0.72), bw = (gw - 2) / 2;
+    const every = Math.ceil(46 / band);
+    const bar = (x, v, color) => { if (v <= 0) return ""; const top = y(v), h = mt + ih - top, r = Math.min(4, bw / 2, h);
+      return `<path fill="${color}" d="M${x},${mt + ih} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${mt + ih} Z"/>`; };
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Purchases versus consumption value per ${data.length > 1 ? "period" : "bucket"}">`;
+    for (let v = 0; v <= max + 1e-9; v += step) s += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" ${v === 0 ? "" : 'stroke-dasharray="2 3"'}/><text x="${ml - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`;
+    data.forEach((d, i) => {
+      const x0 = ml + i * band + (band - gw) / 2;
+      s += bar(x0, d.buy, "var(--c-buy)") + bar(x0 + bw + 2, d.use, "var(--c-use)");
+      if (i % every === 0) s += `<text x="${ml + i * band + band / 2}" y="${H - 8}" text-anchor="middle">${d.label}</text>`;
+      s += `<rect class="hit" data-i="${i}" x="${ml + i * band}" y="${mt}" width="${band}" height="${ih}" fill="transparent"/>`;
+    });
+    s += `</svg><div class="ctip" hidden></div>`;
+    box.innerHTML = s;
+    const tip = box.querySelector(".ctip"), svg = box.querySelector("svg");
+    svg.addEventListener("mousemove", e => {
+      const h = e.target.closest(".hit"); if (!h) { tip.hidden = true; return; }
+      const d = data[+h.dataset.i];
+      tip.innerHTML = `<b>${esc(d.tip)}</b><div><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c-buy);margin-right:6px"></i>Purchased</span><span>${money(d.buy)}</span></div><div><span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c-use);margin-right:6px"></i>Consumed</span><span>${money(d.use)}</span></div>`;
+      tip.hidden = false;
+      const br = box.getBoundingClientRect(); let lx = e.clientX - br.left + 12; if (lx + 190 > br.width) lx = e.clientX - br.left - 190;
+      tip.style.left = Math.max(4, lx) + "px"; tip.style.top = Math.max(0, e.clientY - br.top - 70) + "px";
+    });
+    svg.addEventListener("mouseleave", () => tip.hidden = true);
+  }
+  let roT; new ResizeObserver(() => { clearTimeout(roT); roT = setTimeout(drawChart, 120); }).observe(document.body);
+
+  /* ---------- master render ---------- */
+  function render() {
+    const sm = stockMap();
+    populateSelects();
+    renderStock(sm); renderDetail(sm); renderImports(); renderAvail(sm); renderConsumptions(); renderProjects(); renderSuppliers(); renderAnalysis();
+    $("#exampleNotice").hidden = !COLS.some(c => S[c].some(x => x.example));
+    $("#exportStock").hidden = !downloads || !S.components.length;
+  }
+
+  /* ---------- routing ---------- */
+  function route() {
+    const v = (location.hash || "#stock").slice(1);
+    ui.view = ["stock", "imports", "consumption", "projects", "suppliers", "analysis"].includes(v) ? v : "stock";
+    $$("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== ui.view);
+    if (ui.view === "analysis") requestAnimationFrame(drawChart);
+    $$("nav.tabs a").forEach(a => a.dataset.view === ui.view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  }
+  window.addEventListener("hashchange", route);
+
+  /* ---------- writes ---------- */
+  async function write(fn, okMsg) {
+    try { await fn(); if (okMsg) toast(okMsg); return true; }
+    catch (e) {
+      console.warn(e);
+      if (e?.code === "invalid_argument" || e?.code === "42501") { readOnly = true; document.body.classList.add("ro"); $("#roNotice").hidden = false; toast("Your access doesn't allow changes"); }
+      else if (e?.code === "quota_exceeded") toast("Storage is full. Delete old records to add new ones.");
+      else toast("Couldn't save. Check your connection and try again.");
+      return false;
+    }
+  }
+
+  $("#fImport").addEventListener("submit", async e => {
+    e.preventDefault();
+    const componentId = $("#iComp").value, qty = parseFloat($("#iQty").value), msg = $("#iMsg");
+    if (!componentId) { msg.textContent = "Choose a component."; msg.className = "hint err"; return; }
+    if (!(qty > 0)) { msg.textContent = "Enter a quantity greater than 0."; msg.className = "hint err"; return; }
+    const pRaw = $("#iPrice").value.trim(), price = pRaw === "" ? null : parseFloat(pRaw);
+    if (price !== null && !(price >= 0)) { msg.textContent = "Enter a valid unit price, or leave it empty."; msg.className = "hint err"; return; }
+    const ok = await write(() => backend.add("imports", {componentId, qty, price, date: $("#iDate").value || today(), supplier: $("#iSupplier").value.trim(), ref: $("#iRef").value.trim(), note: $("#iNote").value.trim(), createdAt: Date.now()}),
+      `Added ${fmt(qty)} ${compById(componentId)?.unit || ""} of ${compName(componentId)}`);
+    if (ok) { $("#iQty").value = ""; $("#iPrice").value = ""; $("#iRef").value = ""; $("#iNote").value = ""; msg.textContent = ""; updTotal(); $("#iQty").focus(); }
+  });
+
+  $("#fCons").addEventListener("submit", async e => {
+    e.preventDefault();
+    const componentId = $("#cComp").value, projectId = $("#cProj").value, qty = parseFloat($("#cQty").value), msg = $("#cMsg");
+    const err = t => { msg.textContent = t; msg.className = "hint err"; };
+    if (!componentId) return err("Choose a component.");
+    if (!projectId) return err("Choose a project.");
+    if (!(qty > 0)) return err("Enter a quantity greater than 0.");
+    const avail = stockMap()[componentId]?.rem ?? 0, unit = compById(componentId)?.unit || "";
+    if (qty > avail + 1e-9) return err(`Only ${fmt(avail)} ${unit} left in stock. Record an import first or reduce the quantity.`);
+    const ok = await write(() => backend.add("consumptions", {componentId, projectId, qty, date: $("#cDate").value || today(), by: $("#cBy").value.trim(), note: $("#cNote").value.trim(), createdAt: Date.now()}),
+      `Issued ${fmt(qty)} ${unit} to ${projName(projectId)}`);
+    if (ok) { $("#cQty").value = ""; $("#cNote").value = ""; msg.textContent = ""; $("#cQty").focus(); }
+  });
+
+  $("#fComponent").addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = $("#nName").value.trim(), code = $("#nCode").value.trim(), msg = $("#nMsg");
+    if (!name) { msg.textContent = "Give the component a name."; msg.className = "hint err"; return; }
+    if (S.components.some(c => c.name.toLowerCase() === name.toLowerCase())) { msg.textContent = "A component with this name already exists."; msg.className = "hint err"; return; }
+    if (code && S.components.some(c => (c.code || "").toLowerCase() === code.toLowerCase())) { msg.textContent = "This code is already used."; msg.className = "hint err"; return; }
+    const ok = await write(() => backend.add("components", {name, code, unit: $("#nUnit").value, minQty: parseFloat($("#nMin").value) || 0, createdAt: Date.now()}), `Saved ${name}`);
+    if (ok) { e.target.reset(); msg.textContent = ""; $("#dlgComponent").close();
+      setTimeout(() => { const c = S.components.find(x => x.name === name); if (c) { ["#iComp", "#cComp"].forEach(s => $(s).value = c.id); renderAvail(stockMap()); } }, 300); }
+  });
+
+  $("#fProject").addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = $("#pName").value.trim(), msg = $("#pMsg");
+    if (!name) { msg.textContent = "Give the project a name."; msg.className = "hint err"; return; }
+    if (S.projects.some(p => p.name.toLowerCase() === name.toLowerCase())) { msg.textContent = "A project with this name already exists."; msg.className = "hint err"; return; }
+    const ok = await write(() => backend.add("projects", {name, code: $("#pCode").value.trim(), client: $("#pClient").value.trim(), createdAt: Date.now()}), `Saved ${name}`);
+    if (ok) { e.target.reset(); msg.textContent = ""; $("#dlgProject").close();
+      setTimeout(() => { const p = S.projects.find(x => x.name === name); if (p) { $("#cProj").value = p.id; ui.selProj = p.id; renderProjects(); } }, 300); }
+  });
+
+  $("#clearExamples").addEventListener("click", async e => {
+    const btn = e.currentTarget;
+    if (!btn.dataset.armed) { btn.dataset.armed = "1"; btn.textContent = "Click again to delete all examples"; setTimeout(() => { delete btn.dataset.armed; btn.textContent = "Clear example data"; }, 4000); return; }
+    btn.disabled = true; btn.textContent = "Clearing…";
+    for (const col of ["consumptions", "imports", "projects", "components"])
+      for (const x of S[col].filter(x => x.example)) { if (!(await write(() => backend.del(col, x.id)))) break; }
+    btn.disabled = false; delete btn.dataset.armed; btn.textContent = "Clear example data"; ui.selComp = null; toast("Example data cleared");
+  });
+
+  /* ---------- CSV ---------- */
+  const csvCell = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  async function saveCsv(filename, rows) {
+    try { await downloads.save({filename, data: "﻿" + rows.map(r => r.map(csvCell).join(",")).join("\n")}); }
+    catch (e) { if (e?.code !== "dismissed") toast("The file wasn't saved."); }
+  }
+
+  /* ---------- delegated clicks ---------- */
+  document.addEventListener("click", async e => {
+    const t = e.target.closest("[data-open],[data-close],[data-filter],[data-comp],[data-proj],[data-sup],[data-gocomp],[data-del],[data-preset],th[data-sort],#closeDetail,#exportProj,#exportStock,#exportSup,#exportAna");
+    if (!t) return;
+    if (t.dataset.preset) { applyPreset(t.dataset.preset); return; }
+    if (t.dataset.sort) { A.dir = A.sort === t.dataset.sort ? -A.dir : (t.dataset.sort === "name" ? 1 : -1); A.sort = t.dataset.sort; renderAnaRows(); return; }
+    if (t.id === "exportAna") {
+      const [f, to] = A.range;
+      return saveCsv(`analysis-${f}-to-${to}.csv`, [["Code", "Component", "Unit", "Opening", "Imported", "Consumed", "Closing", "Avg buy price (EGP)", "Purchased (EGP)", "Consumed value (EGP)"],
+        ...A.rows.map(r => [r.c?.code, r.name, r.c?.unit, r.open, r.imp, r.con, r.close, r.avgP != null ? r.avgP.toFixed(2) : "", r.purVal.toFixed(2), r.conVal.toFixed(2)])]);
+    }
+    if (t.dataset.sup) { ui.selSup = t.dataset.sup; renderSuppliers(); return; }
+    if (t.dataset.gocomp) { ui.selComp = t.dataset.gocomp; location.hash = "#stock"; render(); setTimeout(() => $("#detail").scrollIntoView({block: "nearest"}), 50); return; }
+    if (t.id === "exportSup") {
+      const g = supplierGroups()[ui.selSup], left = lotsLeft();
+      if (!g) return;
+      return saveCsv(`${g.name.replace(/[^\w-]+/g, "_")}-purchases.csv`, [["Date", "Code", "Component", "Unit", "Qty", "Unit price (EGP)", "Total (EGP)", "Left of this delivery", "Ref."],
+        ...[...g.imports].sort(byDate).map(i => { const c = compById(i.componentId); return [i.date, c?.code, c?.name, c?.unit, i.qty, hasPrice(i) ? i.price : "", hasPrice(i) ? ((+i.qty || 0) * +i.price).toFixed(2) : "", left[i.id] ?? i.qty, i.ref]; })]);
+    }
+    if (t.dataset.open) { $("#" + t.dataset.open).showModal(); return; }
+    if (t.hasAttribute("data-close")) { t.closest("dialog").close(); return; }
+    if (t.dataset.filter) { ui.filter = t.dataset.filter; $$("[data-filter]").forEach(c => c.setAttribute("aria-pressed", c === t)); renderStock(stockMap()); return; }
+    if (t.dataset.comp) { ui.selComp = ui.selComp === t.dataset.comp ? null : t.dataset.comp; const sm = stockMap(); renderStock(sm); renderDetail(sm); if (ui.selComp) $("#detail").scrollIntoView({behavior: "smooth", block: "nearest"}); return; }
+    if (t.dataset.proj) { ui.selProj = t.dataset.proj; renderProjects(); return; }
+    if (t.id === "closeDetail") { ui.selComp = null; render(); return; }
+    if (t.id === "exportStock") {
+      const sm = stockMap();
+      return saveCsv(`stock-${today()}.csv`, [["Code", "Component", "Unit", "Imported", "Consumed", "Remaining", "Avg cost (EGP)", "Value (EGP)", "Status"],
+        ...sortedComps().map(c => { const s = sm[c.id]; return [c.code, c.name, c.unit, s.imp, s.con, s.rem, s.avg != null ? s.avg.toFixed(2) : "", s.avg != null ? s.val.toFixed(2) : "", status(c, s)[1]]; })]);
+    }
+    if (t.id === "exportProj") {
+      const p = projById(ui.selProj), s = projSummary(p.id), sm = stockMap();
+      return saveCsv(`${(p.code || p.name).replace(/[^\w-]+/g, "_")}-consumption.csv`, [["Date", "Code", "Component", "Unit", "Qty", "Avg cost (EGP)", "Cost (EGP)", "Received by", "Note"],
+        ...s.list.sort(byDate).map(x => { const c = compById(x.componentId), a = sm[x.componentId]?.avg; return [x.date, c?.code, c?.name, c?.unit, x.qty, a != null ? a.toFixed(2) : "", a != null ? (x.qty * a).toFixed(2) : "", x.by, x.note]; })]);
+    }
+    if (t.dataset.del) {
+      if (t.disabled) return;
+      if (!t.dataset.armed) { t.dataset.armed = "1"; t.dataset.label = t.textContent; t.textContent = "Confirm"; t.classList.add("primary"); setTimeout(() => { if (t.isConnected) { delete t.dataset.armed; t.textContent = t.dataset.label; t.classList.remove("primary"); } }, 3000); return; }
+      const [col, id] = t.dataset.del.split(":");
+      if (col === "components" && ui.selComp === id) ui.selComp = null;
+      await write(() => backend.del(col, id), "Deleted");
+    }
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("tr[data-comp],tr[data-gocomp]")) e.target.click(); });
+  $("#supSearch").addEventListener("input", e => { ui.supSearch = e.target.value; renderSuppliers(); });
+  ["#aFrom", "#aTo"].forEach(s => $(s).addEventListener("change", () => { A.preset = null; $$("[data-preset]").forEach(c => c.setAttribute("aria-pressed", false)); renderAnalysis(); }));
+  $("#aComp").addEventListener("change", renderAnalysis);
+  $("#stockSearch").addEventListener("input", e => { ui.search = e.target.value; renderStock(stockMap()); });
+  ["#iFilter"].forEach(s => $(s).addEventListener("change", renderImports));
+  ["#cFilterP", "#cFilterC"].forEach(s => $(s).addEventListener("change", renderConsumptions));
+  $("#cComp").addEventListener("change", () => renderAvail(stockMap()));
+  function updTotal() {
+    const q = parseFloat($("#iQty").value), p = parseFloat($("#iPrice").value);
+    $("#iTotal").textContent = q > 0 && p >= 0 ? "EGP " + money(q * p) : "—";
+  }
+  ["#iQty", "#iPrice"].forEach(s => $(s).addEventListener("input", updTotal));
+
+  /* ---------- boot ---------- */
+  $("#iDate").value = today(); $("#cDate").value = today();
+  { const [f, t] = presetRange("month"); $("#aFrom").value = f; $("#aTo").value = t; $$("[data-preset]").forEach(c => c.setAttribute("aria-pressed", c.dataset.preset === "month")); }
+  route(); render();
+  downloads = {save: async ({filename, data}) => {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], {type: "text/csv;charset=utf-8"}));
+    a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }};
+  let started = false;
+  function start(session) {
+    $("#lg").hidden = true; $("#who").textContent = session.user.email;
+    if (started) return; started = true;
+    setSync("connecting", "Connecting…"); initDb();
+  }
+  $("#lb").addEventListener("click", async () => {
+    const m = $("#lm"); m.textContent = "Signing in…"; m.className = "hint";
+    const r = await SB.auth.signInWithPassword({email: $("#le").value.trim(), password: $("#lp").value});
+    if (r.error) { m.textContent = "Wrong email or password."; m.className = "hint err"; } else { m.textContent = ""; start(r.data.session); }
+  });
+  $("#lp").addEventListener("keydown", e => { if (e.key === "Enter") $("#lb").click(); });
+  $("#so").addEventListener("click", async () => { await SB.auth.signOut(); location.reload(); });
+  SB.auth.getSession().then(({data}) => { if (data.session) start(data.session); });
+})();
+</script>
+</body>
+</html>
